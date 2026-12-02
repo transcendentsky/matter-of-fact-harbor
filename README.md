@@ -2,8 +2,7 @@
 
 This repository prepares the [Matter-of-Fact](https://github.com/cognitiveailab/matter-of-fact)
 (EMNLP 2025) scientific-claim benchmark as Harbor tasks. It is the data
-repository for the `matter-of-fact-train` and `matter-of-fact-test` Benchmark
-packages in
+repository for the `matter-of-fact` Benchmark package in
 [Prism-Shadow/penguin-harness-benchmark](https://github.com/Prism-Shadow/penguin-harness-benchmark).
 
 - Upstream: `cognitiveailab/matter-of-fact` at commit
@@ -13,8 +12,17 @@ packages in
 - This repository fixes a **community subset**: 1,000 Train (500/500 from the
   official 2022 train) and 1,000 Test (500/500 from the official 2024–2025
   test), seed 42. A 1,000-claim Validation subset (500/500 from official 2023,
-  seed 43) is provided for optional model selection. The exact claim ids are in
-  `splits/`; the official labels are fetched and verified by `prepare.py`.
+  seed 43) is provided for optional model selection. The exact **neutral task
+  ids** are in `splits/`; the official labels are fetched and verified by
+  `prepare.py`.
+- Public task ids are `mof-` plus 12 hex characters of the SHA-256 of the
+  official claim id. The official claim id ends in `_T` or `_F`, which encodes
+  the gold label; it is never written into a public split, task directory or
+  task config. The official claim id and label stay in the generated
+  `tests/reference.json`, which must remain private.
+- The `matter-of-fact` Benchmark package uses the fixed 1,000-claim Test subset;
+  the Train and optional Validation subsets remain available for development
+  and model selection.
 - Each task asks for one claim. The solver reads the official 20-shot prompt and
   writes one JSON answer to `/app/answer.txt`; the verifier compares the parsed
   `claim_true_or_false` with the official gold label. Reward = 1 (match) or
@@ -54,11 +62,12 @@ python3 prepare.py
 1. downloads the four official files from raw.githubusercontent.com at the pinned
    commit into `vendor/data/` (train, validation, test, 20-shot prompt) and
    verifies the claim counts, balance and 20-shot count;
-2. verifies that every selected claim exists in the matching official split and
-   that its gold label agrees with `splits/`;
+2. maps every public task id to the matching official claim and verifies that
+   the selected labels match the declared 500/500 balance in `splits/`;
 3. generates one Harbor task per selected claim under
-   `generated/train/tasks/<claim-id>/` and `generated/test/tasks/<claim-id>/`;
-4. leaves the generated tasks (with `tests/reference.json`) private.
+   `generated/train/tasks/<task-id>/` and `generated/test/tasks/<task-id>/`;
+4. leaves the generated tasks (with the official claim id and gold label in
+   `tests/reference.json`) private.
 
 Options: `--split train,test,validation` to include the optional validation
 tasks; `--limit N` for a debug generation; `--data-dir` to reuse an existing
@@ -84,7 +93,7 @@ One trial of one generated task (run from this checkout):
 
 ```bash
 export PYTHONPATH="$ADAPTER_DIR"
-uvx --from harbor==0.23.0 harbor run -p generated/test/tasks -i <claim-id> \
+uvx --from harbor==0.23.0 harbor run -p generated/test/tasks -i <task-id> \
   -a penguin_agent:PenguinAgent -m <provider>/<model_id> \
   --ak thinking=<level> --ak penguin_version=<penguin version> \
   --ak run_timeout=5m --ak max_turns=10 \

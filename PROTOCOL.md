@@ -24,8 +24,10 @@ All three official splits are balanced. This repository fixes balanced subsets:
   validation, seed 43 (`splits/validation.json`).
 
 The 1,000-claim subsets are a deterministic community selection, not an official
-subset. The exact claim ids are committed; `prepare.py` fetches the official
-labels and verifies the selected balance at the pinned commit.
+subset. The exact neutral task ids are committed; `prepare.py` maps them to the
+official claims, fetches the official labels and verifies the selected balance
+at the pinned commit. The official claim ids end in `_T`/`_F` and therefore stay
+private with the labels in the generated `tests/reference.json`.
 
 Use Train for iteration, Test for held-out evaluation, and Validation only for
 model/version selection. Never choose a candidate on Test.
@@ -69,7 +71,8 @@ model/version selection. Never choose a candidate on Test.
 
 ## Privacy
 
-Generated tasks carry the gold label in `tests/reference.json`. Keep
-`generated/`, `vendor/`, `jobs/` and raw solver traces private; the solver must
+Generated tasks carry the official claim id and gold label in
+`tests/reference.json`. Keep `generated/`, `vendor/`, `jobs/` and raw solver
+traces private; the solver must
 never see the `tests/` directory or the gold label. Never commit credentials or
 put an API key on a command line.

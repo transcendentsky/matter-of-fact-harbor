@@ -10,6 +10,7 @@ contain the gold labels and must stay out of git.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import urllib.request
@@ -30,6 +31,16 @@ SHOTS = ("models/20-shot-prompt.trainingset.json", "20-shot-prompt.trainingset.j
 
 def say(msg: str) -> None:
     print(f"[matter-of-fact] {msg}", flush=True)
+
+
+def task_id(claim_id: str) -> str:
+    """Return the neutral public task id for an official claim id.
+
+    The official claim ids end in _T or _F, which encodes the gold label. The
+    public split manifests and task directories must not expose it; the official
+    claim id and label stay in the generated tests/reference.json.
+    """
+    return "mof-" + hashlib.sha256(claim_id.encode("utf-8")).hexdigest()[:12]
 
 
 def download(data_dir: Path) -> dict[str, list[dict]]:
@@ -133,15 +144,15 @@ def build_prompt(claim: dict, shots: list[dict]) -> str:
     return p
 
 
-def task_toml(claim_id: str, split: str) -> str:
+def task_toml(task: str, split: str) -> str:
     return f'''schema_version = "1.4"
-source = "Matter-of-Fact {claim_id}"
+source = "Matter-of-Fact {task}"
 
 [metadata]
 benchmark = "matter-of-fact"
 upstream = "{UPSTREAM}"
 upstream_commit = "{COMMIT}"
-case_id = "{claim_id}"
+case_id = "{task}"
 split = "{split}"
 judges = ["rule"]
 reward = "1 if the parsed claim label equals the official gold label, else 0"
@@ -162,24 +173,29 @@ network_mode = "public"
 '''
 
 
-def generate(claim: dict, split: str, out: Path, shots: list[dict], force: bool) -> None:
-    task = out / split / "tasks" / claim["claim_id"]
-    if task.exists():
+def generate(claim: dict, task: str, split: str, out: Path, shots: list[dict], force: bool) -> None:
+    task_dir = out / split / "tasks" / task
+    if task_dir.exists():
         if not force:
             return
-        shutil.rmtree(task)
-    (task / "environment" / "case").mkdir(parents=True)
-    (task / "tests").mkdir(parents=True)
-    (task / "task.toml").write_text(task_toml(claim["claim_id"], split), encoding="utf-8")
-    (task / "instruction.md").write_text((HERE / "templates" / "instruction.md").read_text(encoding="utf-8"), encoding="utf-8")
-    (task / "environment" / "Dockerfile").write_text((HERE / "templates" / "Dockerfile").read_text(encoding="utf-8"), encoding="utf-8")
-    (task / "environment" / "case" / "task.md").write_text(build_prompt(claim, shots), encoding="utf-8")
+        shutil.rmtree(task_dir)
+    (task_dir / "environment" / "case").mkdir(parents=True)
+    (task_dir / "tests").mkdir(parents=True)
+    (task_dir / "task.toml").write_text(task_toml(task, split), encoding="utf-8")
+    (task_dir / "instruction.md").write_text((HERE / "templates" / "instruction.md").read_text(encoding="utf-8"), encoding="utf-8")
+    (task_dir / "environment" / "Dockerfile").write_text((HERE / "templates" / "Dockerfile").read_text(encoding="utf-8"), encoding="utf-8")
+    (task_dir / "environment" / "case" / "task.md").write_text(build_prompt(claim, shots), encoding="utf-8")
     for name in ("verify.py", "test.sh"):
-        target = task / "tests" / name
+        target = task_dir / "tests" / name
         shutil.copy2(HERE / "templates" / name, target)
         target.chmod(0o755)
-    reference = {"claim_id": claim["claim_id"], "gold_label": bool(claim["gold_label"]), "split": split}
-    (task / "tests" / "reference.json").write_text(json.dumps(reference, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    reference = {
+        "task_id": task,
+        "claim_id": claim["claim_id"],
+        "gold_label": bool(claim["gold_label"]),
+        "split": split,
+    }
+    (task_dir / "tests" / "reference.json").write_text(json.dumps(reference, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def main() -> int:
@@ -195,7 +211,15 @@ def main() -> int:
     data_dir = Path(args.data_dir).resolve()
     data = download(data_dir)
     shots = load_shots(data_dir)
-    by_id = {split: {x["claim_id"]: x for x in rows} for split, rows in data.items()}
+    by_task: dict[str, dict[str, dict]] = {}
+    for split, rows in data.items():
+        mapping: dict[str, dict] = {}
+        for row in rows:
+            tid = task_id(row["claim_id"])
+            if tid in mapping:
+                raise SystemExit(f"{split}: task-id collision for {tid}")
+            mapping[tid] = row
+        by_task[split] = mapping
 
     out = Path(args.out).resolve()
     requested = [s.strip() for s in args.split.split(",") if s.strip()]
@@ -209,22 +233,24 @@ def main() -> int:
         if len(claims) != manifest.get("n"):
             raise SystemExit(f"{split}: manifest n mismatch")
         selected = claims[: args.limit] if args.limit else claims
-        selected_claims = []
+        selected_tasks: list[tuple[str, dict]] = []
         for item in selected:
-            cid = item["claim_id"]
-            claim = by_id.get(split, {}).get(cid)
+            tid = item.get("task_id")
+            if not tid:
+                raise SystemExit(f"{split}: split manifest item has no task_id")
+            claim = by_task.get(split, {}).get(tid)
             if claim is None:
-                raise SystemExit(f"{split}: {cid} not found in the official data")
-            selected_claims.append(claim)
+                raise SystemExit(f"{split}: task {tid} not found in the official data")
+            selected_tasks.append((tid, claim))
         if not args.limit:
-            pos = sum(1 for c in selected_claims if c["gold_label"])
-            neg = len(selected_claims) - pos
-            if (pos, neg) != (manifest.get("pos"), manifest.get("neg")) or len(selected_claims) != manifest.get("n"):
+            pos = sum(1 for _, c in selected_tasks if c["gold_label"])
+            neg = len(selected_tasks) - pos
+            if (pos, neg) != (manifest.get("pos"), manifest.get("neg")) or len(selected_tasks) != manifest.get("n"):
                 raise SystemExit(f"{split}: selected label balance {pos}/{neg} does not match the manifest")
-        for claim in selected_claims:
-            generate(claim, split, out, shots, args.force)
+        for tid, claim in selected_tasks:
+            generate(claim, tid, split, out, shots, args.force)
             total += 1
-        say(f"{split}: generated {len(selected_claims)} tasks under {out / split / 'tasks'}")
+        say(f"{split}: generated {len(selected_tasks)} tasks under {out / split / 'tasks'}")
 
     say(f"done: {total} generated tasks under {out}")
     return 0
