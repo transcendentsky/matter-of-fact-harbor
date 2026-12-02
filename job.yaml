@@ -1,0 +1,20 @@
+# Batch job for the integrated Matter-of-Fact 1,000-claim test subset.
+# Replace <provider>/<model_id> with a model configured in PenguinHarness.
+# Run from the data checkout after `python3 prepare.py --split test`.
+# Follow the shared adapter instructions in the Benchmark repository and set
+# ADAPTER_DIR before running.
+jobs_dir: jobs
+n_attempts: 1
+n_concurrent_trials: 4
+agents:
+  - import_path: penguin_agent:PenguinAgent
+    model_name: <provider>/<model_id>
+    override_timeout_sec: 600
+    override_setup_timeout_sec: 900
+    kwargs:
+      thinking: high
+      penguin_version: "0.2.18"
+      run_timeout: 5m
+      max_turns: 10
+datasets:
+  - path: generated/test/tasks

@@ -37,11 +37,13 @@ splits/train.json          fixed 1,000 balanced 2022-train subset (seed 42)
 splits/test.json           fixed 1,000 balanced 2024-2025-test subset (seed 42)
 splits/validation.json     optional 1,000 balanced 2023-validation subset (seed 43)
 templates/                 instruction, Dockerfile, verifier, test.sh
+job.yaml                   example Harbor job for the integrated 1,000-claim Test subset
 job-train.yaml             example Harbor job for Train
 job-test.yaml              example Harbor job for Test
 job-validation.yaml        example Harbor job for the optional Validation subset
 PROTOCOL.md                split, trial, metric and reporting rules
 SOURCE.md                  upstream files, commit and licence pointer
+LICENSE                    Apache-2.0 for this repository's original code
 ```
 
 `.gitignore` excludes `vendor/` (downloaded official data), `generated/` (tasks
@@ -139,8 +141,9 @@ See [PROTOCOL.md](PROTOCOL.md) for the full rules. In short:
 
 The claims, labels, splits and 20-shot prompt belong to
 [cognitiveailab/matter-of-fact](https://github.com/cognitiveailab/matter-of-fact)
-(EMNLP 2025); see [SOURCE.md](SOURCE.md) and the upstream repository's licence.
-Generated tasks contain the gold label in `tests/reference.json`; keep
-`generated/`, `vendor/`, `jobs/` and raw traces private and never give the solver
-the `tests/` directory. The public content of this repository is `prepare.py`,
-`templates/`, `splits/`, the job templates and the documents.
+(EMNLP 2025); see [SOURCE.md](SOURCE.md) for the upstream terms and [LICENSE](LICENSE)
+for this repository's original code. Generated tasks contain the official claim
+id and gold label in `tests/reference.json`; keep `generated/`, `vendor/`,
+`jobs/` and raw traces private and never give the solver the `tests/` directory.
+The public content of this repository is `prepare.py`, `templates/`, `splits/`,
+the job templates and the documents.

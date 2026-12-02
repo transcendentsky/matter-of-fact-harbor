@@ -17,6 +17,13 @@
 
 The four files are verified for counts, balanced labels and 20 examples before
 any task is generated. The upstream dataset and prompt remain under the upstream
-licence; this repository only adds the fixed balanced subsets, task generation
-and the label-comparison verifier. No upstream file is committed here (download
-them with `prepare.py`); generated tasks and gold labels stay private.
+terms; this repository only adds the fixed balanced subsets, neutral task ids,
+task generation and the label-comparison verifier. No upstream file is committed
+here (download them with `prepare.py`); generated tasks and gold labels stay
+private. No separate upstream licence file or licence metadata was present in the
+upstream repository at the pinned commit; consult the upstream project for its
+terms.
+
+The original adapter code and documentation in this repository (for example
+`prepare.py`, `templates/`, the job templates and `PROTOCOL.md`) are licensed
+under the Apache License 2.0; see `LICENSE`.
