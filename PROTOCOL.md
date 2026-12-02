@@ -1,12 +1,14 @@
 # Matter-of-Fact evaluation protocol
 
 This file defines the split and experimental settings for the
-`matter-of-fact-train` and `matter-of-fact-test` Benchmark packages. It follows
-the package/job conventions of the `penguin-harness-benchmark` repository.
+`matter-of-fact-train`, `matter-of-fact-validation` and `matter-of-fact-test`
+Benchmark packages. It follows the package/job conventions of the
+`penguin-harness-benchmark` repository.
 
-## Official temporal split and fixed subsets
+## Official temporal split
 
-Matter-of-Fact is temporally split:
+Matter-of-Fact is temporally split; this repository uses all three official
+splits in full:
 
 | role | official split | claims | source |
 |---|---|---:|---|
@@ -14,23 +16,17 @@ Matter-of-Fact is temporally split:
 | Validation | 2023 | 2,538 | `matteroffact.validation.2023.2538.json` |
 | Test | 2024–2025 | 4,446 | `matteroffact.test.20242025.4446.json` |
 
-All three official splits are balanced. This repository fixes balanced subsets:
+All three official splits are balanced (Train 688/688, Validation 1,269/1,269,
+Test 2,223/2,223). There is no sampled subset and no community seed.
 
-- **Train**: 500 true / 500 false from the official 2022 train, seed 42
-  (`splits/train.json`);
-- **Test**: 500 true / 500 false from the official 2024–2025 test, seed 42
-  (`splits/test.json`);
-- **Validation** (optional): 500 true / 500 false from the official 2023
-  validation, seed 43 (`splits/validation.json`).
+The exact neutral task ids are committed in `splits/`; `prepare.py` maps them to
+the official claims, fetches the official labels and verifies the full official
+counts and balance at the pinned commit. The official claim ids end in `_T`/`_F`
+and therefore stay private with the labels in the generated
+`tests/reference.json`.
 
-The 1,000-claim subsets are a deterministic community selection, not an official
-subset. The exact neutral task ids are committed; `prepare.py` maps them to the
-official claims, fetches the official labels and verifies the selected balance
-at the pinned commit. The official claim ids end in `_T`/`_F` and therefore stay
-private with the labels in the generated `tests/reference.json`.
-
-Use Train for iteration, Test for held-out evaluation, and Validation only for
-model/version selection. Never choose a candidate on Test.
+Use Train for iteration, Validation only for model/version selection, and Test
+for held-out evaluation. Never choose a candidate on Test.
 
 ## Prompt and trial settings
 
@@ -47,7 +43,7 @@ model/version selection. Never choose a candidate on Test.
   reads only the label.
 - Record the adapter commit, PenguinHarness version, model pair, thinking level,
   budgets, allowed tools and network access. Use identical settings between the
-  Train and Test arms.
+  Train, Validation and Test arms.
 - The official benchmark is a knowledge/verification task with 2024–2025 test
   papers; a model may have seen them. If tools/retrieval are enabled, say so and
   do not compare those results with no-retrieval runs. These are not the paper's
@@ -65,9 +61,10 @@ model/version selection. Never choose a candidate on Test.
   count it as 0.
 - Retry only a trial whose agent never ran, with a new job name and a stated
   repair; never rerun a trial after the agent ran.
-- Report the fixed subset (1,000 Train / 1,000 Test, plus the optional
-  1,000 Validation) and the exact commit; do not present the subset as the official full test
-  split.
+- Report the full official split (Train 1,376 / Validation 2,538 / Test 4,446)
+  and the exact commit. These are the official claims, but scores still use this
+  repository's prompt and label-comparison verifier, not the paper's official
+  leaderboard.
 
 ## Privacy
 

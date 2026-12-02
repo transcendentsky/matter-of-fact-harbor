@@ -1,4 +1,4 @@
-# Example job for the fixed 1,000-claim test subset.
+# Example job for the full official 2024-2025 test split (4,446 claims).
 # Replace <provider>/<model_id> with a model configured in PenguinHarness.
 # Run from the data checkout after `python3 prepare.py`.
 # Follow the shared adapter instructions in the Benchmark repository and set

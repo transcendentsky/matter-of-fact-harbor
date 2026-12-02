@@ -1,4 +1,4 @@
-# Example job for the fixed 1,000-claim train subset.
+# Example job for the full official 2022 train split (1,376 claims).
 # Replace <provider>/<model_id> with a model configured in PenguinHarness.
 # Run from the data checkout after `python3 prepare.py`.
 # Follow the shared adapter instructions in the Benchmark repository and set

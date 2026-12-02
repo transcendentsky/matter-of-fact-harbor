@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Prepare the Matter-of-Fact Harbor tasks locally.
 
-Fetches the official data at a pinned commit, verifies the three official
-splits, and generates Harbor tasks for the fixed 1,000 Train / 1,000 Test
-balanced subsets (and optionally the 1,000 Validation subset). Generated tasks
-contain the gold labels and must stay out of git.
+Uses the official data committed under ``data/`` (or fetches a missing file at
+the pinned commit), verifies the three full official splits, and generates
+Harbor tasks for all Train/Validation/Test claims. Generated tasks contain the
+gold labels and must stay out of git.
 """
 
 from __future__ import annotations
@@ -27,6 +27,21 @@ FILES = {
     "validation": ("benchmark/matteroffact.validation.2023.2538.json", "matteroffact.validation.2023.2538.json", 2538),
 }
 SHOTS = ("models/20-shot-prompt.trainingset.json", "20-shot-prompt.trainingset.json", 20)
+SHA256 = {
+    "matteroffact.test.20242025.4446.json": "33e48613e4722b5f951eec195609eb00530a7629637f2eba7644a8d7dd7bca91",
+    "matteroffact.train.2022.1376.json": "4302a25d0924a1451c973c841864c7d6ad0b8678b8af93028633e332dd489969",
+    "matteroffact.validation.2023.2538.json": "3f70d24dd58cc0a5a45951c39cdaeb480ebd45a8fa1d8e91fb1628c6fa4de791",
+    "20-shot-prompt.trainingset.json": "07c03d5aa4a1cc0863312e4e0c53e41ea5326b1a20a8e3bb44fc9b15d89230d9",
+}
+
+
+def verify_sha256(path: Path) -> None:
+    expected = SHA256.get(path.name)
+    if expected is None:
+        return
+    actual = hashlib.sha256(path.read_bytes()).hexdigest()
+    if actual != expected:
+        raise SystemExit(f"sha256 mismatch for {path}: {actual} != {expected}")
 
 
 def say(msg: str) -> None:
@@ -51,6 +66,7 @@ def download(data_dir: Path) -> dict[str, list[dict]]:
         if not path.is_file():
             say(f"downloading {src}")
             urllib.request.urlretrieve(f"{RAW}/{src}", path)
+        verify_sha256(path)
         rows = json.loads(path.read_text(encoding="utf-8"))
         if len(rows) != expected:
             raise SystemExit(f"{split}: expected {expected} claims, found {len(rows)}")
@@ -63,6 +79,7 @@ def download(data_dir: Path) -> dict[str, list[dict]]:
     if not shots_path.is_file():
         say(f"downloading {SHOTS[0]}")
         urllib.request.urlretrieve(f"{RAW}/{SHOTS[0]}", shots_path)
+    verify_sha256(shots_path)
     shots = json.loads(shots_path.read_text(encoding="utf-8"))
     if len(shots) != SHOTS[2]:
         raise SystemExit(f"expected 20 shots, found {len(shots)}")
@@ -200,10 +217,10 @@ def generate(claim: dict, task: str, split: str, out: Path, shots: list[dict], f
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Prepare Matter-of-Fact Harbor tasks")
-    ap.add_argument("--data-dir", default=str(HERE / "vendor" / "data"), help="official data directory")
+    ap.add_argument("--data-dir", default=str(HERE / "data"), help="official data directory")
     ap.add_argument("--splits", default=str(HERE / "splits"), help="split manifest directory")
     ap.add_argument("--out", default=str(HERE / "generated"), help="generated output root")
-    ap.add_argument("--split", default="train,test", help="comma-separated splits to generate (train,test,validation)")
+    ap.add_argument("--split", default="train,validation,test", help="comma-separated splits to generate (train,validation,test)")
     ap.add_argument("--limit", type=int, default=0, help="generate only the first N claims per split (debug)")
     ap.add_argument("--force", action="store_true", help="regenerate existing tasks")
     args = ap.parse_args()

@@ -1,28 +1,26 @@
-# Matter-of-Fact Harbor tasks (1,000 Train / 1,000 Test)
+# Matter-of-Fact Harbor tasks (official 2022 Train / 2023 Validation / 2024–2025 Test)
 
 This repository prepares the [Matter-of-Fact](https://github.com/cognitiveailab/matter-of-fact)
 (EMNLP 2025) scientific-claim benchmark as Harbor tasks. It is the data
-repository for the `matter-of-fact` Benchmark package in
+repository for the `matter-of-fact-train`, `matter-of-fact-validation` and
+`matter-of-fact-test` Benchmark packages in
 [Prism-Shadow/penguin-harness-benchmark](https://github.com/Prism-Shadow/penguin-harness-benchmark).
 
 - Upstream: `cognitiveailab/matter-of-fact` at commit
   `a012d8182fbf25434c4389102e81ad282528a100`.
-- Official temporal splits: train 2022 (1,376 claims), validation 2023 (2,538),
-  test 2024–2025 (4,446; 2,223 true / 2,223 false). All three are balanced.
-- This repository fixes a **community subset**: 1,000 Train (500/500 from the
-  official 2022 train) and 1,000 Test (500/500 from the official 2024–2025
-  test), seed 42. A 1,000-claim Validation subset (500/500 from official 2023,
-  seed 43) is provided for optional model selection. The exact **neutral task
-  ids** are in `splits/`; the official labels are fetched and verified by
-  `prepare.py`.
+- Official temporal splits, used in full:
+  - Train 2022: 1,376 claims (688 true / 688 false);
+  - Validation 2023: 2,538 claims (1,269 true / 1,269 false);
+  - Test 2024–2025: 4,446 claims (2,223 true / 2,223 false).
+  All three are balanced.
+- The exact **neutral task ids** are in `splits/`; the official labels are
+  fetched and verified by `prepare.py`. There is no sampled subset and no
+  community seed: these are the official temporal splits.
 - Public task ids are `mof-` plus 12 hex characters of the SHA-256 of the
   official claim id. The official claim id ends in `_T` or `_F`, which encodes
   the gold label; it is never written into a public split, task directory or
   task config. The official claim id and label stay in the generated
   `tests/reference.json`, which must remain private.
-- The `matter-of-fact` Benchmark package uses the fixed 1,000-claim Test subset;
-  the Train and optional Validation subsets remain available for development
-  and model selection.
 - Each task asks for one claim. The solver reads the official 20-shot prompt and
   writes one JSON answer to `/app/answer.txt`; the verifier compares the parsed
   `claim_true_or_false` with the official gold label. Reward = 1 (match) or
@@ -32,15 +30,16 @@ repository for the `matter-of-fact` Benchmark package in
 ## Repository layout
 
 ```text
-prepare.py                 download → verify → generate Harbor tasks
-splits/train.json          fixed 1,000 balanced 2022-train subset (seed 42)
-splits/test.json           fixed 1,000 balanced 2024-2025-test subset (seed 42)
-splits/validation.json     optional 1,000 balanced 2023-validation subset (seed 43)
+prepare.py                 verify → generate Harbor tasks
+data/                      official train/validation/test JSON and 20-shot prompt
+splits/train.json          official 2022 train split (1,376 task ids)
+splits/validation.json     official 2023 validation split (2,538 task ids)
+splits/test.json           official 2024-2025 test split (4,446 task ids)
 templates/                 instruction, Dockerfile, verifier, test.sh
-job.yaml                   example Harbor job for the integrated 1,000-claim Test subset
+job.yaml                   example Harbor job for the full Test split
 job-train.yaml             example Harbor job for Train
+job-validation.yaml        example Harbor job for Validation
 job-test.yaml              example Harbor job for Test
-job-validation.yaml        example Harbor job for the optional Validation subset
 PROTOCOL.md                split, trial, metric and reporting rules
 SOURCE.md                  upstream files, commit and licence pointer
 LICENSE                    Apache-2.0 for this repository's original code
@@ -52,8 +51,10 @@ with gold labels), `jobs/` and `__pycache__/`.
 ## Prepare locally
 
 Requirements: Python 3.11+ (stdlib only), Docker with Compose v2, `uv`, `tar`,
-and network access to GitHub/raw.githubusercontent.com, Docker Hub and the
-Debian/PyPI mirrors used by the agent image.
+and network access to GitHub (for the shared adapter), Docker Hub and the
+Debian/PyPI mirrors used by the agent image. The four official data files are
+committed under `data/`; network access to raw.githubusercontent.com is only a
+fallback for a missing file.
 
 ```bash
 python3 prepare.py
@@ -61,20 +62,21 @@ python3 prepare.py
 
 `prepare.py`:
 
-1. downloads the four official files from raw.githubusercontent.com at the pinned
-   commit into `vendor/data/` (train, validation, test, 20-shot prompt) and
-   verifies the claim counts, balance and 20-shot count;
-2. maps every public task id to the matching official claim and verifies that
-   the selected labels match the declared 500/500 balance in `splits/`;
-3. generates one Harbor task per selected claim under
-   `generated/train/tasks/<task-id>/` and `generated/test/tasks/<task-id>/`;
+1. verifies the four official files committed under `data/` (train, validation,
+   test and the 20-shot prompt) against their SHA-256, claim counts, balance and
+   20-shot count; a missing file is fetched from the pinned commit;
+2. maps every public task id to the matching official claim and verifies the
+   official split counts and label balance in `splits/`;
+3. generates one Harbor task per official claim under
+   `generated/train/tasks/<task-id>/`, `generated/validation/tasks/<task-id>/`
+   and `generated/test/tasks/<task-id>/`;
 4. leaves the generated tasks (with the official claim id and gold label in
    `tests/reference.json`) private.
 
-Options: `--split train,test,validation` to include the optional validation
-tasks; `--limit N` for a debug generation; `--data-dir` to reuse an existing
-official data directory; `--force` to regenerate; `--out` to choose another
-output root.
+Options: `--split train,validation,test` selects the splits to generate (the
+default is all three); `--limit N` for a debug generation; `--data-dir` to reuse
+an existing official data directory; `--force` to regenerate; `--out` to choose
+another output root.
 
 The Dockerfile is `python:3.12-slim`; no benchmark image needs to be built.
 
@@ -122,9 +124,9 @@ uvx --from harbor==0.23.0 harbor run -c job-test.yaml \
 
 See [PROTOCOL.md](PROTOCOL.md) for the full rules. In short:
 
-- Train (1,000) is for optimization/iteration; Test (1,000) is held out. Use the
-  optional Validation (1,000) for model selection if needed. Never select a
-  version on Test.
+- Train (1,376) is for optimization/iteration; Validation (2,538) is for
+  model/version selection; Test (4,446) is held out. Never select a version on
+  Test.
 - One independent trial per claim; one attempt; `run_timeout=5m`,
   `max_turns=10`; 20-shot official prompt; record the model, thinking level,
   adapter commit, tools/network access and PenguinHarness version.

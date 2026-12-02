@@ -1,4 +1,4 @@
-# Batch job for the integrated Matter-of-Fact 1,000-claim test subset.
+# Batch job for the full official Matter-of-Fact test split (4,446 claims).
 # Replace <provider>/<model_id> with a model configured in PenguinHarness.
 # Run from the data checkout after `python3 prepare.py --split test`.
 # Follow the shared adapter instructions in the Benchmark repository and set
